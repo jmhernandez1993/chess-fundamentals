@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: 'Chess Fundamentals',
         short_name: 'Chess',
-        description: 'Interactive chess strategy trainer inspired by Capablanca.',
+        description: 'Interactive chess strategy trainer with Capablanca lessons, daily puzzles, and Stockfish 19.',
         start_url: '.',
         scope: '.',
         display: 'standalone',
@@ -27,7 +27,21 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Keep app shell fast; cache Stockfish WASM + puzzle pack on first load for full offline use.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globIgnores: ['stockfish/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/stockfish/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'stockfish-engine', expiration: { maxEntries: 6 } },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/data/'),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'chess-data', expiration: { maxEntries: 10 } },
+          },
+        ],
       },
     }),
   ],

@@ -1,34 +1,31 @@
 # Chess Fundamentals
 
-Phone-first PWA for improving at chess (targeted at 800–1000 Elo), focused on overall strategy, daily puzzles, interactive lessons inspired by Capablanca's *Chess Fundamentals*, and practice games.
+Phone-first chess strategy trainer PWA targeted at 800–1000 Elo, powered by **Stockfish 19 Lite WASM**, **1,600 verified Lichess CC0 puzzles**, and **interactive Capablanca lessons**.
 
-## Features (initial scaffold)
+## Features
 
-- **Today:** Streak, puzzle/lesson progress, and quick jump to daily work.
-- **Lessons:** Chapter roadmap mirroring Capablanca's *Chess Fundamentals*, starting with an interactive **King & Rook Checkmate** walkthrough.
-- **Puzzles:** Daily puzzle rotation with hints, scripted opponent replies, and practice selection.
-- **Play:** Touch-friendly chessboard with legal moves, check/mate detection, promotion picker, undo, flip, and algebraic move history.
+- **Today:** Daily streak, adaptive puzzle rating, Daily 5 progress, continue lessons, and resume Stockfish match.
+- **Lessons (Capablanca):** 14 interactive lessons spanning all 6 chapters of Part I of *Chess Fundamentals* plus Game 1 (Marshall vs. Capablanca, 1909). Every lesson includes modern plain-English 800–1000 coaching, a key habit, interactive move prompts, tappable side-lines, and a **"Practice this position vs. Stockfish"** button.
+- **Puzzles:** 1,600 verified Lichess CC0 puzzles (ratings 554–1427, weighted toward strategy & endgames). Serves **Daily 5** matched to your adaptive rating (3 strategic/endgame + 2 tactical), progressive hints (piece highlight → theme idea arrow), plus **Unlimited Practice** with theme filters.
+- **Play (Stockfish 19 offline):** Single-threaded Stockfish 19 Lite WASM running right in a Web Worker (no COOP/COEP headers required). 6 approachable levels (~800 up to Max Lite), White/Black/Random, **Blunder Guard** pre-move warning with opponent's punishing reply, Hint arrow, Undo, Resign, and game history.
+- **Game Review:** Full Stockfish 19 move-by-move analysis with accuracy scores (Lichess win% formula), interactive SVG eval graph, verdict badges (`!`, `?!`, `?`, `??`), best-move arrow overlay, plain-English explanations, **Retry move** on mistakes, and Capablanca lesson recommendations.
+- **Touch + Drag Board:** Smooth piece sliding animations, tap-to-move + drag-and-drop (measured from initial press point), check glow, legal move dots/capture rings, promotion picker, arrows, and verdict badges.
 
-Progress is stored locally on your device (`localStorage`), with optional cloud sync (e.g., Supabase) planned if needed later.
-
-## Stack
-
-- Vite + React 19 + TypeScript + plain CSS
-- `chess.js` for chess rules, FEN, and SAN move validation
-- `vite-plugin-pwa` with `autoUpdate` and foreground refresh checks
-- GitHub Pages deployment on push to `main` (`.github/workflows/deploy.yml`)
+All progress and finished games are saved locally on your device (`localStorage`). Works offline once loaded.
 
 ## Local development
 
 ```sh
 npm install
 npm run dev      # http://localhost:5173
-npm run build    # type-check + production build
+npm test         # validates every lesson, side-line, and all 1,600 puzzles
 npm run lint     # oxlint
-npm run icons    # regenerate PWA icons in public/
+npm run build    # tsc -b + vite build (GitHub Pages PWA)
 ```
 
 ## Credits
 
+- Chess engine: [Stockfish 19 Lite](https://stockfishchess.org/) single-threaded WASM (GPL-3.0).
+- Puzzles: [Lichess open puzzle database](https://database.lichess.org/#puzzles) (CC0).
+- Book source: José Raúl Capablanca, *Chess Fundamentals* (1921, public domain, Project Gutenberg #33870).
 - Chess piece SVGs: [cburnett](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces) via `lichess-org/lila` (CC BY-SA 3.0).
-- Curriculum inspiration: José Raúl Capablanca, *Chess Fundamentals* (1921, public domain).

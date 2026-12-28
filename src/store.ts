@@ -1,19 +1,58 @@
-export interface ProgressState {
-  completedLessons: string[]
-  solvedPuzzles: string[]
-  lastPuzzleDate: string | null
-  streak: number
-  boardFlipped: boolean
+import type { GameReview } from './review/analyzer.ts'
+
+export type PuzzleTuple = [id: string, fen: string, moves: string, rating: number, themes: string]
+
+export interface DailySet {
+  ids: string[]
+  /** 1 = solved cleanly, 0 = needed hint/retry or missed. */
+  results: number[]
 }
 
-const STORAGE_KEY = 'chess-fundamentals:progress:v1'
+export interface ActiveGame {
+  id: number
+  startFen: string
+  movesUci: string[]
+  level: number
+  playerSide: 'w' | 'b'
+  sourceLessonId?: string
+  resigned?: boolean
+}
 
-const DEFAULT_PROGRESS: ProgressState = {
+export interface FinishedGame {
+  id: number
+  date: string
+  game: ActiveGame
+  result: 'won' | 'lost' | 'draw'
+  how: string
+  accuracy?: number
+  review?: GameReview
+}
+
+export interface ProgressState {
+  completedLessons: string[]
+  seenPuzzleIds: string[]
+  dailySets: Record<string, DailySet>
+  puzzleRating: number
+  streak: number
+  botLevel: number
+  blunderGuard: boolean
+  activeGame: ActiveGame | null
+  pastGames: FinishedGame[]
+}
+
+const STORAGE_KEY = 'chess-fundamentals:progress:v2'
+const LEGACY_KEY = 'chess-fundamentals:progress:v1'
+
+export const DEFAULT_PROGRESS: ProgressState = {
   completedLessons: [],
-  solvedPuzzles: [],
-  lastPuzzleDate: null,
+  seenPuzzleIds: [],
+  dailySets: {},
+  puzzleRating: 900,
   streak: 0,
-  boardFlipped: false,
+  botLevel: 3,
+  blunderGuard: true,
+  activeGame: null,
+  pastGames: [],
 }
 
 export function todayKey(date = new Date()): string {
@@ -23,34 +62,66 @@ export function todayKey(date = new Date()): string {
   return `${y}-${m}-${d}`
 }
 
-function yesterdayKey(): string {
-  const d = new Date()
-  d.setDate(d.getDate() - 1)
-  return todayKey(d)
+export function computeStreak(dailySets: Record<string, DailySet>): number {
+  const isComplete = (key: string) => {
+    const d = dailySets[key]
+    return Boolean(d && d.ids.length > 0 && d.results.length >= d.ids.length)
+  }
+  const cursor = new Date()
+  if (!isComplete(todayKey(cursor))) {
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  let count = 0
+  while (isComplete(todayKey(cursor))) {
+    count++
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return count
 }
 
 export function loadProgress(): ProgressState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return DEFAULT_PROGRESS
-    const parsed = JSON.parse(raw) as Partial<ProgressState>
-    return {
-      completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
-      solvedPuzzles: Array.isArray(parsed.solvedPuzzles) ? parsed.solvedPuzzles : [],
-      lastPuzzleDate: typeof parsed.lastPuzzleDate === 'string' ? parsed.lastPuzzleDate : null,
-      streak: typeof parsed.streak === 'number' ? parsed.streak : 0,
-      boardFlipped: Boolean(parsed.boardFlipped),
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<ProgressState>
+      return {
+        ...DEFAULT_PROGRESS,
+        ...parsed,
+        completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
+        seenPuzzleIds: Array.isArray(parsed.seenPuzzleIds) ? parsed.seenPuzzleIds : [],
+        dailySets: parsed.dailySets && typeof parsed.dailySets === 'object' ? parsed.dailySets : {},
+        pastGames: Array.isArray(parsed.pastGames) ? parsed.pastGames : [],
+      }
+    }
+    // Migrate completedLessons from v1 if present.
+    const legacy = localStorage.getItem(LEGACY_KEY)
+    if (legacy) {
+      const old = JSON.parse(legacy) as { completedLessons?: string[] }
+      return {
+        ...DEFAULT_PROGRESS,
+        completedLessons: Array.isArray(old.completedLessons) ? old.completedLessons : [],
+      }
     }
   } catch {
-    return DEFAULT_PROGRESS
+    // Ignore storage read errors.
   }
+  return DEFAULT_PROGRESS
 }
 
 export function saveProgress(state: ProgressState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
   } catch {
-    // Ignore storage quota or private-mode failures.
+    // If quota is tight, trim stored reviews from older games first.
+    try {
+      const slim: ProgressState = {
+        ...state,
+        pastGames: state.pastGames.slice(0, 12).map((g, idx) => (idx < 4 ? g : { ...g, review: undefined })),
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(slim))
+    } catch {
+      // Ignore storage quota errors in restricted modes.
+    }
   }
 }
 
@@ -59,32 +130,5 @@ export function markLessonCompleted(state: ProgressState, lessonId: string): Pro
   return {
     ...state,
     completedLessons: [...state.completedLessons, lessonId],
-  }
-}
-
-export function markPuzzleSolved(
-  state: ProgressState,
-  puzzleId: string,
-  countsForDailyStreak: boolean,
-): ProgressState {
-  const solvedPuzzles = state.solvedPuzzles.includes(puzzleId)
-    ? state.solvedPuzzles
-    : [...state.solvedPuzzles, puzzleId]
-
-  if (!countsForDailyStreak) {
-    return { ...state, solvedPuzzles }
-  }
-
-  const today = todayKey()
-  if (state.lastPuzzleDate === today) {
-    return { ...state, solvedPuzzles }
-  }
-
-  const streak = state.lastPuzzleDate === yesterdayKey() ? state.streak + 1 : 1
-  return {
-    ...state,
-    solvedPuzzles,
-    lastPuzzleDate: today,
-    streak,
   }
 }
